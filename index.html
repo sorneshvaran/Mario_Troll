@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="A challenging 2D Mario-style troll platformer game where nothing is as it seems.">
+    <title>Troll Platformer - Nothing Is Safe</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Title Screen -->
+    <div id="title-screen" class="screen active">
+        <div class="title-container">
+            <h1 class="game-title">TROLL<br><span class="title-accent">PLATFORMER</span></h1>
+            <p class="subtitle">Nothing Is Safe</p>
+            <div class="title-controls">
+                <button id="start-btn" class="btn btn-primary">START GAME</button>
+                <button id="level-select-btn" class="btn btn-secondary">LEVEL SELECT</button>
+            </div>
+            <p class="controls-hint">Arrow Keys to Move &bull; Space to Jump</p>
+        </div>
+    </div>
+
+    <!-- Level Select Screen -->
+    <div id="level-select-screen" class="screen">
+        <div class="level-select-container">
+            <h2 class="screen-title">SELECT LEVEL</h2>
+            <div class="level-grid" id="level-grid"></div>
+            <button id="back-to-title" class="btn btn-secondary">BACK</button>
+        </div>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="game-screen" class="screen">
+        <div class="hud" id="hud">
+            <div class="hud-left">
+                <span class="hud-label">LEVEL</span>
+                <span class="hud-value" id="hud-level">1</span>
+            </div>
+            <div class="hud-center">
+                <span class="hud-level-name" id="hud-level-name">Jump is Not Safe</span>
+            </div>
+            <div class="hud-right">
+                <span class="hud-label">COINS</span>
+                <span class="hud-value" id="hud-coins">0</span>
+                <span class="hud-label" style="margin-left:20px">DEATHS</span>
+                <span class="hud-value" id="hud-deaths">0</span>
+            </div>
+        </div>
+        <canvas id="game-canvas"></canvas>
+        <!-- Taunt Container -->
+        <div id="taunt-container" class="taunt-container">
+            <div class="taunt-dog">
+                <div class="taunt-ear-l"></div>
+                <div class="taunt-ear-r"></div>
+                <div class="taunt-eye-l">^</div>
+                <div class="taunt-eye-r">^</div>
+                <div class="taunt-nose"></div>
+                <div class="taunt-mouth"></div>
+                <div class="taunt-paw-l"></div>
+                <div class="taunt-paw-r"></div>
+            </div>
+            <div id="taunt-text-block" class="taunt-text-block hidden">
+                <h2 class="death-text">YOU DIED</h2>
+                <p class="death-message" id="death-message">Try again...</p>
+                <p class="death-hint">Press any key to respawn</p>
+            </div>
+        </div>
+        <!-- Death overlay background -->
+        <div id="death-overlay" class="overlay hidden"></div>
+        <!-- Level Complete overlay -->
+        <div id="level-complete-overlay" class="overlay hidden">
+            <div class="overlay-content">
+                <h2 class="complete-text">LEVEL COMPLETE!</h2>
+                <p class="complete-stats" id="complete-stats"></p>
+                <button id="next-level-btn" class="btn btn-primary">NEXT LEVEL</button>
+            </div>
+        </div>
+        <!-- Game Complete overlay -->
+        <div id="game-complete-overlay" class="overlay hidden">
+            <div class="overlay-content">
+                <h2 class="victory-text">YOU WIN!</h2>
+                <p class="victory-sub">Against all odds, you conquered every troll.</p>
+                <p class="complete-stats" id="final-stats"></p>
+                <button id="restart-btn" class="btn btn-primary">PLAY AGAIN</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Load scripts in dependency order -->
+    <script src="js/audio.js"></script>
+    <script src="js/input.js"></script>
+    <script src="js/physics.js"></script>
+    <script src="js/collision.js"></script>
+    <script src="js/trollEngine.js"></script>
+    <script src="js/levelData.js"></script>
+    <script src="js/levelManager.js"></script>
+    <script src="js/player.js"></script>
+    <script src="js/renderer.js"></script>
+    <script src="js/puzzles.js"></script>
+    <script src="js/game.js"></script>
+</body>
+</html>

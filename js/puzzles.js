@@ -1,0 +1,330 @@
+/**
+ * puzzles.js – Level end mini-game system refined
+ * Upgraded to support mouse interaction and improved logic.
+ */
+const PuzzleSys = (() => {
+    let active = false;
+    let type = '';
+    let state = null;
+    let completed = false;
+    let onFinish = null;
+    let levelIndex = 0;
+
+    function init(index, callback) {
+        active = true;
+        levelIndex = index;
+        onFinish = callback;
+        completed = false;
+        const puzzles = ['maze', 'sudoku', 'pattern', 'memory', 'minesweeper'];
+        type = puzzles[index] || 'maze';
+        setupState();
+    }
+
+    function setupState() {
+        switch (type) {
+            case 'maze':
+                state = {
+                    grid: [
+                        [0, 1, 0, 0, 0],
+                        [0, 1, 0, 1, 0],
+                        [0, 0, 0, 1, 0],
+                        [1, 1, 0, 1, 0],
+                        [0, 0, 0, 0, 0]
+                    ],
+                    px: 0, py: 0, tx: 4, ty: 4
+                };
+                break;
+            case 'sudoku':
+                // A valid 2x3 Sudoku: every cell filled 1-3. 
+                // Rows must be unique {1,2,3}, columns must have unique {R1, R2}.
+                state = {
+                    initial: [
+                        [1, 0, 0],
+                        [0, 3, 1]
+                    ],
+                    grid: [
+                        [1, 0, 0],
+                        [0, 3, 1]
+                    ],
+                    solution: [
+                        [1, 2, 3],
+                        [2, 3, 1]
+                    ],
+                    cursorX: 1, cursorY: 0
+                };
+                break;
+            case 'pattern':
+                state = {
+                    colors: ['#ff4d6d', '#4cc9f0', '#ffd60a', '#b5179e'],
+                    sequence: [0, 1, 2, 3].sort(() => Math.random() - 0.5),
+                    playerSeq: [],
+                    showing: true,
+                    showTimer: 120,
+                    showIndex: 0,
+                    inputDelay: 0,
+                    lastClickedIndex: -1,
+                    lastClickedTimer: 0
+                };
+                break;
+            case 'memory':
+                const symbols = ['★', '♥', '♦'];
+                const deck = [...symbols, ...symbols].sort(() => Math.random() - 0.5);
+                state = {
+                    cards: deck.map(s => ({ symbol: s, flipped: false, matched: false })),
+                    flippedIndices: [],
+                    matches: 0
+                };
+                break;
+            case 'minesweeper':
+                state = {
+                    grid: [],
+                    size: 4,
+                    mines: 3,
+                    revealed: 0,
+                    bossMode: false
+                };
+                for(let r=0; r<4; r++) {
+                    state.grid[r] = [];
+                    for(let c=0; c<4; c++) state.grid[r][c] = { mine: false, revealed: false, neighbors: 0 };
+                }
+                let placed = 0;
+                while(placed < 3) {
+                    let r = Math.floor(Math.random()*4), c = Math.floor(Math.random()*4);
+                    if(!state.grid[r][c].mine) {
+                        state.grid[r][c].mine = true;
+                        placed++;
+                    }
+                }
+                // Calculate neighbor counts
+                for(let r=0; r<4; r++) {
+                    for(let c=0; c<4; c++) {
+                        if(state.grid[r][c].mine) continue;
+                        let count = 0;
+                        for(let dr=-1; dr<=1; dr++) {
+                            for(let dc=-1; dc<=1; dc++) {
+                                let nr = r+dr, nc = c+dc;
+                                if(nr>=0 && nr<4 && nc>=0 && nc<4 && state.grid[nr][nc].mine) count++;
+                            }
+                        }
+                        state.grid[r][c].neighbors = count;
+                    }
+                }
+                break;
+        }
+    }
+
+    function update() {
+        if (!active || completed) return;
+        const mouse = Input.getMouse();
+
+        switch (type) {
+            case 'maze': updateMaze(); break;
+            case 'sudoku': updateSudoku(mouse); break;
+            case 'pattern': updatePattern(mouse); break;
+            case 'memory': updateMemory(mouse); break;
+            case 'minesweeper': updateMinesweeper(mouse); break;
+        }
+    }
+
+    function updateMaze() {
+        if (Input.justPressed('ArrowUp') && state.py > 0 && state.grid[state.py-1][state.px] === 0) state.py--;
+        if (Input.justPressed('ArrowDown') && state.py < 4 && state.grid[state.py+1][state.px] === 0) state.py++;
+        if (Input.justPressed('ArrowLeft') && state.px > 0 && state.grid[state.py][state.px-1] === 0) state.px--;
+        if (Input.justPressed('ArrowRight') && state.px < 4 && state.grid[state.py][state.px+1] === 0) state.px++;
+        if (state.px === state.tx && state.py === state.ty) finish();
+    }
+
+    function updateSudoku(mouse) {
+        // Keyboard controls remain as fallback
+        if (Input.justPressed('ArrowLeft')) state.cursorX = (state.cursorX + 2) % 3;
+        if (Input.justPressed('ArrowRight')) state.cursorX = (state.cursorX + 1) % 3;
+        if (Input.justPressed('ArrowUp') || Input.justPressed('ArrowDown')) state.cursorY = 1 - state.cursorY;
+        
+        const changeValue = () => {
+            if (state.initial[state.cursorY][state.cursorX] === 0) {
+                state.grid[state.cursorY][state.cursorX] = (state.grid[state.cursorY][state.cursorX] % 3) + 1;
+            }
+        };
+
+        if (Input.justPressed(' ') || Input.justPressed('Enter')) changeValue();
+
+        // Mouse click support
+        if (mouse.justClicked) {
+            const size = 60;
+            const cx = window.innerWidth / 2, cy = (window.innerHeight - 48) / 2;
+            const offsetW = (3 * size) / 2, offsetH = (2 * size) / 2;
+            for (let r = 0; r < 2; r++) {
+                for (let c = 0; c < 3; c++) {
+                    const bx = cx - offsetW + c * size, by = cy - offsetH + r * size;
+                    if (mouse.x >= bx && mouse.x <= bx + size && mouse.y >= by && mouse.y <= by + size) {
+                        state.cursorX = c; state.cursorY = r;
+                        changeValue();
+                    }
+                }
+            }
+        }
+
+        let win = true;
+        for(let r=0; r<2; r++) for(let c=0; c<3; c++) if(state.grid[r][c] !== state.solution[r][c]) win = false;
+        if(win) finish();
+    }
+
+    function updatePattern(mouse) {
+        if (state.showing) {
+            state.showTimer--;
+            if (state.showTimer <= 0) {
+                state.showTimer = 40;
+                state.showIndex++;
+                if (state.showIndex >= state.sequence.length) { 
+                    state.showing = false; 
+                    state.showIndex = -1; 
+                    state.inputDelay = 20; // 20 frame delay before clicking allowed
+                }
+            }
+            return;
+        }
+
+        if (state.inputDelay > 0) {
+            state.inputDelay--;
+            return;
+        }
+
+        if (state.lastClickedTimer > 0) state.lastClickedTimer--;
+
+        if (mouse.justClicked) {
+            const spacing = 100, size = 80;
+            const cx = window.innerWidth / 2, cy = (window.innerHeight - 48) / 2;
+            for (let i = 0; i < 4; i++) {
+                const bx = cx - 2 * spacing + i * spacing, by = cy - 40;
+                if (mouse.x >= bx && mouse.x <= bx + size && mouse.y >= by && mouse.y <= by + size) {
+                    state.lastClickedIndex = i;
+                    state.lastClickedTimer = 15;
+                    checkPattern(i);
+                }
+            }
+        }
+        
+        // Keyboard mapping 1-4
+        ['1','2','3','4'].forEach((k, i) => { if(Input.justPressed(k)) checkPattern(i); });
+    }
+
+    function checkPattern(idx) {
+        state.playerSeq.push(idx);
+        if (idx !== state.sequence[state.playerSeq.length - 1]) {
+            state.playerSeq = []; state.showing = true; state.showIndex = 0; state.showTimer = 60;
+            AudioSys.death();
+        } else if (state.playerSeq.length === state.sequence.length) finish();
+    }
+
+    function updateMemory(mouse) {
+        if (state.flippedIndices.length === 2) {
+            if (Input.anyKeyJustPressed() || mouse.justClicked) {
+                const [i1, i2] = state.flippedIndices;
+                if (state.cards[i1].symbol !== state.cards[i2].symbol) {
+                    state.cards[i1].flipped = false; state.cards[i2].flipped = false;
+                } else {
+                    state.cards[i1].matched = true; state.cards[i2].matched = true;
+                    state.matches++;
+                }
+                state.flippedIndices = [];
+                if (state.matches === 3) finish();
+            }
+            return;
+        }
+
+        if (mouse.justClicked) {
+            const spacing = 80, size = 60;
+            const cx = window.innerWidth / 2, cy = (window.innerHeight - 48) / 2;
+            for (let i = 0; i < 6; i++) {
+                const bx = cx - 3 * spacing + i * spacing + 40, by = cy - 30;
+                if (mouse.x >= bx && mouse.x <= bx + size && mouse.y >= by && mouse.y <= by + size) {
+                    if (!state.cards[i].flipped && !state.cards[i].matched) {
+                        state.cards[i].flipped = true; state.flippedIndices.push(i);
+                    }
+                }
+            }
+        }
+    }
+
+    function updateMinesweeper(mouse) {
+        if (state.bossMode) { updateBoss(); return; }
+
+        if (mouse.justClicked) {
+            const size = 40, offset = (4 * size) / 2;
+            const cx = window.innerWidth / 2, cy = (window.innerHeight - 48) / 2;
+            for (let r = 0; r < 4; r++) {
+                for (let c = 0; c < 4; c++) {
+                    const bx = cx - offset + c * size, by = cy - offset + r * size;
+                    if (mouse.x >= bx && mouse.x <= bx + size && mouse.y >= by && mouse.y <= by + size) {
+                        const cell = state.grid[r][c];
+                        if (!cell.revealed) {
+                            cell.revealed = true;
+                            if (cell.mine) { AudioSys.death(); setupState(); }
+                            else { state.revealed++; if (state.revealed === 13) startBoss(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    function startBoss() {
+        state.bossMode = true; state.bossY = 0; state.bossTimer = 0; state.bossPhase = 'intro';
+        state.dodgeGoal = 3; state.dodges = 0; state.laserX = 800;
+        state.playerY = 0; state.playerVY = 0; state.isJumping = false;
+    }
+
+    function updateBoss() {
+        state.bossTimer++;
+        const mouse = Input.getMouse();
+
+        // Mini-player physics
+        if ((Input.justPressed(' ') || Input.justPressed('ArrowUp') || mouse.justClicked) && !state.isJumping) {
+            state.playerVY = -12;
+            state.isJumping = true;
+        }
+        
+        state.playerY += state.playerVY;
+        if (state.playerY < 0) {
+            state.playerVY += 0.6; // Gravity
+        } else {
+            state.playerY = 0;
+            state.playerVY = 0;
+            state.isJumping = false;
+        }
+
+        if (state.bossPhase === 'intro') { 
+            if (state.bossTimer > 100) state.bossPhase = 'attack'; 
+        } 
+        else if (state.bossPhase === 'attack') {
+            state.laserX -= 8;
+            if (state.laserX < -100) { 
+                state.laserX = 800; 
+                state.dodges++; 
+                if (state.dodges >= state.dodgeGoal) finish(); 
+            }
+            
+            // Collision: laser is at cx range (approx 50-150 relative to center)
+            // But we use absolute screen coordinates for laserX. 
+            // In Renderer: cx - 100 to cx + 100 is boss. 
+            // Let's assume player is at cx - 200.
+            const cx = window.innerWidth / 2;
+            const playerScreenX = cx - 200;
+            
+            if (state.laserX > playerScreenX && state.laserX < playerScreenX + 40) {
+                // If player is not high enough (y=0 is ground)
+                if (state.playerY > -40) {
+                    AudioSys.death(); 
+                    startBoss();
+                }
+            }
+        }
+    }
+
+    function finish() {
+        completed = true; AudioSys.victory();
+        setTimeout(() => { active = false; if (onFinish) onFinish(); }, 800);
+    }
+
+    return { init, update, isActive: () => active, getState: () => ({ type, ...state }) };
+})();
