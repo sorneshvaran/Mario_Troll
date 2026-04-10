@@ -20,9 +20,10 @@ const Player = (() => {
     let coyoteTimer = 0;      // Grace period for jumps After walking off ledge
     let gravityDir = 1;       // 1 = normal, -1 = inverted
 
-    // Animation state
     let walkFrame = 0;
     let walkTimer = 0;
+    let controlsReversed = false;
+
 
     /**
      * Initialize player at a position.
@@ -42,7 +43,9 @@ const Player = (() => {
         gravityDir = 1;
         walkFrame = 0;
         walkTimer = 0;
+        controlsReversed = false;
     }
+
 
     /**
      * Kill the player.
@@ -66,7 +69,9 @@ const Player = (() => {
         jumpCutApplied = false;
         coyoteTimer = 0;
         gravityDir = 1;
+        controlsReversed = false;
     }
+
 
     /**
      * Main update tick.
@@ -84,9 +89,8 @@ const Player = (() => {
             if (Input.isDown('ArrowLeft')) inputDir -= 1;
             if (Input.isDown('ArrowRight')) inputDir += 1;
 
-            // Check reverse control zones
-            const controlMult = TrollEngine.getControlMultiplier(getRect(), level.reverseZones || []);
-            inputDir *= controlMult;
+            if (controlsReversed) inputDir *= -1;
+
 
             // Track facing direction
             if (inputDir > 0) facingRight = true;
@@ -157,9 +161,13 @@ const Player = (() => {
             }
         }
 
+        // Store previous position for trigger checks
+        const oldRect = getRect();
+
         // Apply velocity
         x += vx;
         y += vy;
+
 
         // Walk animation
         if (Math.abs(vx) > 0.5 && onGround) {
@@ -202,6 +210,10 @@ const Player = (() => {
         y = pRect.y;
         vx = pRect.vx;
         vy = pRect.vy;
+
+        // --- TRIGGER CHECKS ---
+        TrollEngine.updateReverseControlState(Player, oldRect, level.reverseZones || []);
+
 
         // --- TROLL CHECKS (post-movement) ---
         // Invisible traps
@@ -272,8 +284,14 @@ const Player = (() => {
     }
 
     function getState() {
-        return { x, y, vx, vy, w: WIDTH, h: HEIGHT, onGround, alive, facingRight, walkFrame, frozen, gravityDir };
+        return { x, y, vx, vy, w: WIDTH, h: HEIGHT, onGround, alive, facingRight, walkFrame, frozen, gravityDir, controlsReversed };
     }
 
-    return { init, update, die, respawn, getRect, getState, WIDTH, HEIGHT };
+
+    function setControlsReversed(val) {
+        controlsReversed = val;
+    }
+
+    return { init, update, die, respawn, getRect, getState, setControlsReversed, WIDTH, HEIGHT };
 })();
+

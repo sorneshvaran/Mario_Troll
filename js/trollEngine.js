@@ -121,20 +121,47 @@ const TrollEngine = (() => {
     }
 
     /**
-     * Process reverse control zones.
-     * Returns the movement direction multiplier.
-     * @param {Object} player
+     * Update player's reverse control state based on boundary triggers.
+     * Starting point (left edge) sets reversed = true.
+     * End point (right edge) sets reversed = false.
+     * @param {Object} player – Player object from player.js (has controlsReversed property)
+     * @param {Object} oldRect – Player's bounding box before movement
      * @param {Array} zones – Array of reverse_control_zone objects
-     * @returns {number} 1 for normal, -1 for reversed
      */
-    function getControlMultiplier(player, zones) {
+    function updateReverseControlState(player, oldRect, zones) {
+        const newRect = player.getRect();
+
         for (const zone of zones) {
-            if (Collision.aabb(player, zone)) {
-                return -1;
+            const x1 = zone.x;
+            const x2 = zone.x + zone.w;
+
+            // Check if player's Y range overlaps the zone's Y range
+            const yOverlaps = newRect.y < zone.y + zone.h && newRect.y + newRect.h > zone.y;
+            if (!yOverlaps) continue;
+
+            // Trigger Start (X1)
+            // Triggered if the player's bounding box crossed or is touching the boundary X1
+            const wasLeft = oldRect.x + oldRect.w < x1;
+            const isRight = newRect.x + newRect.w >= x1;
+            const wasRight = oldRect.x > x1;
+            const isLeft = newRect.x <= x1;
+            
+            if ((wasLeft && isRight) || (wasRight && isLeft)) {
+                player.setControlsReversed(true);
+            }
+
+            // Trigger End (X2)
+            const wasLeftEnd = oldRect.x + oldRect.w < x2;
+            const isRightEnd = newRect.x + newRect.w >= x2;
+            const wasRightEnd = oldRect.x > x2;
+            const isLeftEnd = newRect.x <= x2;
+
+            if ((wasLeftEnd && isRightEnd) || (wasRightEnd && isLeftEnd)) {
+                player.setControlsReversed(false);
             }
         }
-        return 1;
     }
+
 
     /**
      * Check if player is in a gravity flip zone.
@@ -302,8 +329,9 @@ const TrollEngine = (() => {
         processJumpTraps,
         processInvisibleTraps,
         isHollowPipe,
-        getControlMultiplier,
+        updateReverseControlState,
         isInGravityZone,
+
         processMovingFlag,
         processSpikes,
         processMovingSpikes,

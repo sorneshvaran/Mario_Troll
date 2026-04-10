@@ -270,19 +270,89 @@ const PuzzleSys = (() => {
 
     function startBoss() {
         state.bossMode = true; state.bossY = 0; state.bossTimer = 0; state.bossPhase = 'intro';
-        state.dodgeGoal = 3; state.dodges = 0; state.laserX = 800;
+        state.hp = 100; state.maxHp = 100; state.hurtTimer = 0;
+        state.dodgeGoal = 6; state.dodges = 0; 
+        state.laserX = 1000; state.laserSpeed = 8;
         state.playerY = 0; state.playerVY = 0; state.isJumping = false;
+        state.fireballs = [];
+        state.trollPhase = false;
     }
+
+
 
     function updateBoss() {
         state.bossTimer++;
+        if (state.hurtTimer > 0) state.hurtTimer--;
+
         const mouse = Input.getMouse();
+        const cx = window.innerWidth / 2, cy = (window.innerHeight - 48) / 2;
+
+        // --- BOSS ATTACK LOGIC (Fireball 'R') ---
+        if (Input.justPressed('r') && !state.trollPhase && state.bossPhase === 'attack') {
+            state.fireballs.push({
+                x: cx - 200 + 30, // Player position approx
+                y: cy + 170 + state.playerY - 20,
+                vx: 12,
+                midAir: state.playerY < -5 // Only works if actually in air
+            });
+        }
+
+        // Update fireballs
+        for (let i = state.fireballs.length - 1; i >= 0; i--) {
+            const f = state.fireballs[i];
+            f.x += f.vx;
+
+            // Check collision with boss head area
+            if (f.x > cx - 100 && f.x < cx + 100 && f.y > cy - 100 && f.y < cy + 100) {
+                if (f.midAir) {
+                    state.hp -= 20; // 5 hits to kill
+                    state.hurtTimer = 10;
+                    AudioSys.jump(); 
+                    
+                    // Retaliation!
+                    state.laserX = Math.min(state.laserX, 600); 
+                    state.laserSpeed = 16; 
+
+                    if (state.hp <= 0) {
+                        state.hp = 0;
+                        state.trollPhase = true;
+                        state.bossPhase = 'fake_win';
+                    }
+                } else {
+                    // TROLLED: Ground shot does nothing but make the dog laugh
+                    AudioSys.laugh();
+                }
+                state.fireballs.splice(i, 1);
+                continue;
+            }
+
+            // Remove off-screen fireballs
+            if (f.x > cx + 400) state.fireballs.splice(i, 1);
+        }
+
+        // --- FAKE WIN LOGIC ---
+
+        if (state.trollPhase) {
+            if (mouse.justClicked) {
+                // Giant fake button (center)
+                if (mouse.x > cx - 150 && mouse.x < cx + 150 && mouse.y > cy + 20 && mouse.y < cy + 80) {
+                    // TROLLED: restart level 1
+                    AudioSys.laugh();
+                    setTimeout(() => location.reload(), 500); 
+                }
+                // Small real win button (top right corner of boss face area)
+                if (mouse.x > cx + 70 && mouse.x < cx + 100 && mouse.y > cy - 100 && mouse.y < cy - 70) {
+                    finish();
+                }
+            }
+        }
 
         // Mini-player physics
         if ((Input.justPressed(' ') || Input.justPressed('ArrowUp') || mouse.justClicked) && !state.isJumping) {
             state.playerVY = -12;
             state.isJumping = true;
         }
+
         
         state.playerY += state.playerVY;
         if (state.playerY < 0) {
@@ -297,12 +367,14 @@ const PuzzleSys = (() => {
             if (state.bossTimer > 100) state.bossPhase = 'attack'; 
         } 
         else if (state.bossPhase === 'attack') {
-            state.laserX -= 8;
+            state.laserX -= state.laserSpeed;
             if (state.laserX < -100) { 
-                state.laserX = 800; 
+                state.laserX = 800 + Math.random() * 400; 
+                state.laserSpeed = 8 + (1 - state.hp / 100) * 10; // Gets faster as HP drops
                 state.dodges++; 
-                if (state.dodges >= state.dodgeGoal) finish(); 
+                // Only winning by HP now, dodging just keeps you alive
             }
+
             
             // Collision: laser is at cx range (approx 50-150 relative to center)
             // But we use absolute screen coordinates for laserX. 
@@ -315,8 +387,10 @@ const PuzzleSys = (() => {
                 // If player is not high enough (y=0 is ground)
                 if (state.playerY > -40) {
                     AudioSys.death(); 
+                    AudioSys.laugh(); // Add laugh on boss death
                     startBoss();
                 }
+
             }
         }
     }

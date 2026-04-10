@@ -5,6 +5,7 @@
 const AudioSys = (() => {
     let ctx = null;
     let enabled = false;
+    let decodedLaughBuffer = null;
 
     // Must be called from a user interaction (e.g. "START GAME" click)
     function init() {
@@ -14,11 +15,54 @@ const AudioSys = (() => {
 
         ctx = new AudioContext();
         enabled = true;
+        
+        // Automatically start loading assets
+        loadExternalAudio();
     }
+
+    async function resumeContext() {
+        if (ctx && ctx.state === 'suspended') {
+            await ctx.resume();
+        }
+    }
+
+
+    /**
+     * Load external audio assets (MP3/WAV)
+     */
+    async function loadExternalAudio() {
+        if (!enabled || !ctx) return;
+        try {
+            console.log("AudioSys: Starting Base64 decode...");
+            // Bypass CORS/fetch issues by using the pre-loaded Base64 data from audioData.js
+            if (typeof LAUGH_AUDIO_BASE64 === 'undefined') {
+                console.warn("AudioSys: LAUGH_AUDIO_BASE64 not found.");
+                return;
+            }
+
+            const binaryString = atob(LAUGH_AUDIO_BASE64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            
+            console.log("AudioSys: Decoding audio data (length:", len, ")...");
+            decodedLaughBuffer = await ctx.decodeAudioData(bytes.buffer);
+            console.log("AudioSys: Assets loaded successfully via Base64.");
+        } catch (e) {
+            console.error("AudioSys: Failed to decode audio data:", e);
+        }
+    }
+
+
+
 
     function playSequence(notes, timePerNote, type='square') {
         if (!enabled || !ctx) return;
+        resumeContext();
         const t = ctx.currentTime;
+
         notes.forEach((freq, i) => {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
@@ -38,7 +82,9 @@ const AudioSys = (() => {
 
     function jump() {
         if (!enabled || !ctx) return;
+        resumeContext();
         const osc = ctx.createOscillator();
+
         const gain = ctx.createGain();
         osc.type = 'square';
         
@@ -56,7 +102,9 @@ const AudioSys = (() => {
 
     function death() {
         if (!enabled || !ctx) return;
+        resumeContext();
         const osc = ctx.createOscillator();
+
         const gain = ctx.createGain();
         osc.type = 'sawtooth';
         
@@ -74,7 +122,9 @@ const AudioSys = (() => {
 
     function coin() {
         if (!enabled || !ctx) return;
+        resumeContext();
         const osc = ctx.createOscillator();
+
         const gain = ctx.createGain();
         osc.type = 'sine';
         
@@ -101,7 +151,27 @@ const AudioSys = (() => {
 
     function laugh() {
         if (!enabled || !ctx) return;
-        // Duck hunt dog laugh is a series of short bouncy low frequency pulses
+        resumeContext();
+
+        // Use custom audio buffer if loaded
+
+        if (decodedLaughBuffer) {
+            console.log("AudioSys: Playing custom laugh buffer.");
+            const source = ctx.createBufferSource();
+            source.buffer = decodedLaughBuffer;
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.5, ctx.currentTime);
+            source.connect(gain);
+            gain.connect(ctx.destination);
+            source.start();
+            return;
+        }
+
+        console.log("AudioSys: Fallback to synthetic laugh.");
+        // Fallback: Duck hunt dog laugh is a series of short bouncy low frequency pulses
+
+
+
         for (let i = 0; i < 6; i++) {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
@@ -121,5 +191,7 @@ const AudioSys = (() => {
         }
     }
 
-    return { init, jump, death, coin, victory, checkpoint, laugh };
+
+    return { init, loadExternalAudio, jump, death, coin, victory, checkpoint, laugh };
+
 })();

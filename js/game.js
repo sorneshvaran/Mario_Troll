@@ -66,6 +66,7 @@ const Game = (() => {
             showLevelSelect();
         });
         document.getElementById('back-to-title').addEventListener('click', showTitle);
+        document.getElementById('hud-back-btn').addEventListener('click', showTitle);
         document.getElementById('next-level-btn').addEventListener('click', () => {
             if (LevelManager.hasNextLevel()) {
                 startLevel(LevelManager.nextLevelIndex());
@@ -79,7 +80,11 @@ const Game = (() => {
 
         // Start game loop
         requestAnimationFrame(gameLoop);
+
+        // Start title screen trolls
+        TitleTroll.init();
     }
+
 
     /**
      * Build the level select grid UI.
@@ -125,11 +130,18 @@ const Game = (() => {
     function showTitle() {
         currentState = STATE.TITLE;
         showScreen(titleScreen);
+        TitleTroll.resetFlee();
     }
+
+
 
     function showLevelSelect() {
         currentState = STATE.LEVEL_SELECT;
         showScreen(levelSelectScreen);
+    }
+
+    function getState() {
+        return currentState;
     }
 
     function hideAllOverlays() {
@@ -243,7 +255,7 @@ const Game = (() => {
         totalDeaths++;
 
         AudioSys.death();
-        setTimeout(() => { if (currentState === STATE.DEAD) AudioSys.laugh(); }, 400);
+        setTimeout(() => AudioSys.laugh(), 400);
 
         // Add satisfying screen shake
         Renderer.triggerShake(15);
@@ -345,5 +357,104 @@ const Game = (() => {
         init();
     }
 
-    return { init };
+    return { init, getState };
 })();
+
+
+/**
+ * TitleTroll – Handles troll animations on the title screen.
+ */
+const TitleTroll = (() => {
+    const MAX_FLEES = 5; // To allow 4 bounces (stays on 5th)
+    let titleText;
+    let startBtn = null;
+
+    function init() {
+        titleText = document.querySelector('.game-title');
+        
+        const startBtnEl = document.getElementById('start-btn');
+        if (!startBtnEl) return;
+
+        startBtn = { 
+            el: startBtnEl, 
+            count: 0, 
+            original: "START GAME",
+            canFlee: true
+        };
+
+        window.addEventListener('mousemove', (e) => {
+            if (Game.getState() !== 'title' || !startBtn) return;
+
+            if (startBtn.count < MAX_FLEES) {
+                const rect = startBtn.el.getBoundingClientRect();
+                const btnCenterX = rect.left + rect.width / 2;
+                const btnCenterY = rect.top + rect.height / 2;
+                
+                const dist = Math.hypot(e.clientX - btnCenterX, e.clientY - btnCenterY);
+                
+                if (dist < 100) {
+                    if (startBtn.canFlee) {
+                        flee(startBtn);
+                        AudioSys.laugh();
+                        startBtn.canFlee = false; // Prevent spamming counts
+                    }
+                } else if (dist > 150) {
+                    // Reset ability to flee once the mouse is far enough away
+                    startBtn.canFlee = true;
+                }
+            }
+        });
+
+        // Random Glitch
+        setInterval(() => {
+            if (Game.getState() === 'title' && Math.random() > 0.8) {
+                titleText.classList.add('glitching');
+                const originalText = titleText.innerHTML;
+                if (Math.random() > 0.5) titleText.innerHTML = "YOU WILL FAIL";
+                
+                setTimeout(() => {
+                    titleText.classList.remove('glitching');
+                    titleText.innerHTML = originalText;
+                }, 150 + Math.random() * 200);
+            }
+        }, 2000);
+    }
+
+    function flee(btn) {
+        btn.count++;
+        
+        // At 3rd attempt, change words to "Fine, ..."
+        if (btn.count >= 3) {
+            btn.el.innerText = `Fine, ${btn.original}`;
+        }
+
+        // On 5th attempt, it stays
+        if (btn.count >= MAX_FLEES) {
+            btn.el.style.transform = 'translate(0, 0)';
+            return;
+        }
+
+        // Jump significantly further with a minimum distance check
+        let offsetX = (Math.random() - 0.5) * 1200;
+        let offsetY = (Math.random() - 0.5) * 900;
+        
+        // Ensure it doesn't just jitter in place - force a significant jump
+        if (Math.abs(offsetX) < 300) offsetX += (offsetX >= 0 ? 300 : -300);
+        if (Math.abs(offsetY) < 200) offsetY += (offsetY >= 0 ? 200 : -200);
+
+        btn.el.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+    }
+
+
+    function resetFlee() {
+        if (!startBtn) return;
+        startBtn.count = 0;
+        startBtn.canFlee = true;
+        startBtn.el.style.transform = 'translate(0, 0)';
+        startBtn.el.innerText = startBtn.original;
+    }
+
+    return { init, resetFlee };
+})();
+
+

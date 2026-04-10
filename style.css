@@ -113,7 +113,10 @@ html, body {
     transition: all 0.25s ease;
     letter-spacing: 2px;
     min-width: 260px;
+    position: relative;
+    z-index: 5;
 }
+
 
 .btn-primary {
     background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
@@ -245,6 +248,25 @@ html, body {
     letter-spacing: 2px;
 }
 
+.hud-btn {
+    font-family: var(--font-pixel);
+    font-size: 0.5rem;
+    padding: 6px 12px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 4px;
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.hud-btn:hover {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: white;
+    transform: scale(1.05);
+}
+
 /* ===== CANVAS ===== */
 #game-canvas {
     display: block;
@@ -356,6 +378,23 @@ html, body {
     0%, 100% { opacity: 1; }
     50% { opacity: 0; }
 }
+
+@keyframes glitch-anim {
+    0% { transform: translate(0); clip-path: inset(0 0 0 0); }
+    10% { transform: translate(-2px, 2px); clip-path: inset(20% -10% 40% 10%); }
+    20% { transform: translate(2px, -2px); clip-path: inset(50% 10% 10% -10%); }
+    30% { transform: translate(-2px, 0); clip-path: inset(10% 30% 60% 0); }
+    40% { transform: translate(2px, 2px); clip-path: inset(80% 0 5% 40%); }
+    50% { transform: translate(0); clip-path: inset(0 0 0 0); }
+}
+
+.glitching {
+    animation: glitch-anim 0.2s infinite;
+    color: #fff !important;
+    text-shadow: 2px 0 var(--accent-primary), -2px 0 var(--accent-blue) !important;
+}
+
+
 
 /* ===== TAUNT ANIMAL ===== */
 .taunt-container {

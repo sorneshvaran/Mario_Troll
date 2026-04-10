@@ -255,8 +255,8 @@ const LevelData = (() => {
             // Section 3: pipes during reverse zones
             { x: 2820, y: GROUND_Y - 60, w: 60, h: 60, hollow: true, color: "#6b1b6b" },
             { x: 3170, y: GROUND_Y - 60, w: 60, h: 60, hollow: false, color: "#6b1b6b" },
-            { x: 3520, y: GROUND_Y - 60, w: 60, h: 60, hollow: true, color: "#6b1b6b" },
-            { x: 3600, y: GROUND_Y - 60, w: 60, h: 60, hollow: false, color: "#6b1b6b" },
+            { x: 3520, y: GROUND_Y - 60, w: 60, h: 60, hollow: false, color: "#6b1b6b" },
+            { x: 3600, y: GROUND_Y - 60, w: 60, h: 60, hollow: true, color: "#6b1b6b" },
         ],
 
         // Reverse control zones – when player is inside, left/right are swapped

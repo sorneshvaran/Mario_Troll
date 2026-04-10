@@ -646,7 +646,7 @@ const Renderer = (() => {
             ctx.globalAlpha = 0.3;
             
             // Showing sequence highlight
-            if (puzzle.showing && puzzle.showIndex === i) ctx.globalAlpha = 1.0;
+            if (puzzle.showing && puzzle.sequence[puzzle.showIndex] === i) ctx.globalAlpha = 1.0;
             
             // Click visual feedback
             if (!puzzle.showing && puzzle.lastClickedIndex === i && puzzle.lastClickedTimer > 0) {
@@ -722,7 +722,7 @@ const Renderer = (() => {
 
     function drawBoss(puzzle, cx, cy) {
         // Draw boss head (large troll head)
-        ctx.fillStyle = '#ffb5a7';
+        ctx.fillStyle = puzzle.hurtTimer > 0 ? '#ff0000' : '#ffb5a7';
         ctx.fillRect(cx - 100, cy - 100, 200, 200);
         ctx.fillStyle = '#e63946';
         ctx.fillRect(cx - 110, cy - 110, 220, 40); // Hat
@@ -736,6 +736,19 @@ const Renderer = (() => {
         ctx.fillStyle = '#000';
         const mouthOpen = Math.sin(performance.now() * 0.01) * 20;
         ctx.fillRect(cx - 50, cy + 40, 100, 20 + mouthOpen);
+
+        // Health Bar
+        if (!puzzle.trollPhase) {
+            const barW = 240;
+            ctx.fillStyle = '#333';
+            ctx.fillRect(cx - barW / 2, cy - 160, barW, 20);
+            ctx.fillStyle = '#ff0000';
+            ctx.fillRect(cx - barW / 2 + 2, cy - 158, (barW - 4) * (puzzle.hp / puzzle.maxHp), 16);
+            ctx.fillStyle = '#fff';
+            ctx.font = '10px "Press Start 2P"';
+            ctx.fillText("BOSS HP", cx, cy - 170);
+        }
+
 
         // Ground line
         ctx.strokeStyle = '#fff';
@@ -753,21 +766,62 @@ const Renderer = (() => {
         ctx.fillStyle = '#ffb5a7';
         ctx.fillRect(px + 4, py - 40, 20, 10); // Mini-head
 
+        // Fireballs
+        if (puzzle.fireballs) {
+            puzzle.fireballs.forEach(f => {
+                ctx.fillStyle = '#ff9f1c';
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, 10, 0, Math.PI * 2);
+                ctx.fill();
+                // Core
+                ctx.fillStyle = '#ffff00';
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
         // Attacks
         if (puzzle.bossPhase === 'attack') {
             ctx.fillStyle = '#ff0000';
-            // laserX is absolute, but here we draw it relative to some origin if needed.
-            // Actually puzzles.js moves laserX from 800 downwards.
-            // Let's draw it using laserX directly.
             ctx.fillRect(puzzle.laserX, cy + 150, 60, 20);
             
             ctx.fillStyle = '#fff';
             ctx.font = '12px "Press Start 2P"';
             ctx.textAlign = 'center';
-            ctx.fillText(`Dodges: ${puzzle.dodges}/${puzzle.dodgeGoal}`, cx, cy + 220);
-            ctx.fillText("CLICK or SPACE to JUMP!", cx, cy + 250);
+            ctx.fillText("PRESS 'R' WHILE JUMPING TO ATTACK!", cx, cy + 220);
+            ctx.fillText("SPACE/CLICK TO JUMP!", cx, cy + 250);
+        }
+
+
+        // --- FAKE WIN OVERLAY ---
+        if (puzzle.trollPhase) {
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            ctx.fillRect(0, 0, canvasW, canvasH);
+
+            ctx.fillStyle = '#ffd60a';
+            ctx.font = '40px "Press Start 2P"';
+            ctx.textAlign = 'center';
+            ctx.fillText("STAGE CLEAR!", cx, cy - 100);
+            ctx.font = '20px "Press Start 2P"';
+            ctx.fillText("YOU ARE THE CHAMPION!", cx, cy - 50);
+
+            // Fake "Next Level" button
+            ctx.fillStyle = '#06d6a0';
+            ctx.fillRect(cx - 150, cy + 20, 300, 60);
+            ctx.fillStyle = '#fff';
+            ctx.font = '16px "Press Start 2P"';
+            ctx.fillText("NEXT LEVEL", cx, cy + 58);
+
+            // The real goal is tiny and hidden in the boss's hat position
+            ctx.fillStyle = '#ffb5a7';
+            ctx.globalAlpha = 0.5;
+            ctx.font = '8px Arial';
+            ctx.fillText("win", cx + 85, cy - 85);
+            ctx.globalAlpha = 1.0;
         }
     }
+
 
     /**
      * Lighten a hex color by an amount.

@@ -36,7 +36,8 @@
     <div id="game-screen" class="screen">
         <div class="hud" id="hud">
             <div class="hud-left">
-                <span class="hud-label">LEVEL</span>
+                <button id="hud-back-btn" class="hud-btn">BACK</button>
+                <span class="hud-label" style="margin-left: 15px;">LEVEL</span>
                 <span class="hud-value" id="hud-level">1</span>
             </div>
             <div class="hud-center">
@@ -90,6 +91,7 @@
     </div>
 
     <!-- Load scripts in dependency order -->
+    <script src="js/audioData.js"></script>
     <script src="js/audio.js"></script>
     <script src="js/input.js"></script>
     <script src="js/physics.js"></script>
