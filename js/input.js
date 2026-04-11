@@ -16,6 +16,7 @@ const Input = (() => {
     let mouseClicked = false;
     let mouseJustClicked = false;
     let prevMouseClicked = false;
+    let lastTouchTime = 0;
 
     // Touch control state
     let touchLeft = false;
@@ -60,7 +61,8 @@ const Input = (() => {
             mouseY = e.clientY - rect.top;
         });
 
-        window.addEventListener('mousedown', () => {
+        window.addEventListener('mousedown', (e) => {
+            if (Date.now() - lastTouchTime < 500) return;
             mouseClicked = true;
         });
 
@@ -70,11 +72,17 @@ const Input = (() => {
 
         // Touch support for screen-wide clicks
         window.addEventListener('touchstart', (e) => {
+            lastTouchTime = Date.now();
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            mouseX = touch.clientX - rect.left;
+            mouseY = touch.clientY - rect.top;
+
             // Only count as global click if not on a button (buttons handle themselves)
             if (!e.target.closest('.touch-btn')) {
                 mouseClicked = true;
             }
-        }, { passive: true });
+        }, { passive: false });
 
         window.addEventListener('touchend', () => {
             mouseClicked = false;

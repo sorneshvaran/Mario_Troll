@@ -389,9 +389,12 @@ const Game = (() => {
                 showLR = true;
                 showJump = true;
                 showAttack = true;
-            } else if (p.type === 'maze' || p.type === 'sudoku') {
+            } else if (p.type === 'maze') {
                 showLR = true;
                 showUD = true;
+            } else if (p.type === 'sudoku') {
+                showLR = false;
+                showUD = false;
             }
         } else if (currentState === STATE.LEVEL_COMPLETE || currentState === STATE.GAME_COMPLETE) {
             // Hide all controls on victory screens

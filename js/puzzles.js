@@ -150,7 +150,8 @@ const PuzzleSys = (() => {
 
         // Mouse click support
         if (mouse.justClicked) {
-            const size = 60;
+            const isMobile = window.innerWidth < 600;
+            const size = isMobile ? 50 : 60;
             const cx = window.innerWidth / 2, cy = (window.innerHeight - 48) / 2;
             const offsetW = (3 * size) / 2, offsetH = (2 * size) / 2;
             for (let r = 0; r < 2; r++) {
@@ -233,10 +234,14 @@ const PuzzleSys = (() => {
         }
 
         if (mouse.justClicked) {
-            const spacing = 80, size = 60;
+            const isMobile = window.innerWidth < 600;
+            const spacing = isMobile ? 50 : 80;
+            const size = isMobile ? 40 : 60;
             const cx = window.innerWidth / 2, cy = (window.innerHeight - 48) / 2;
             for (let i = 0; i < 6; i++) {
-                const bx = cx - 3 * spacing + i * spacing + 40, by = cy - 30;
+                // Adjust position for mobile to fit on screen
+                const bx = isMobile ? (cx - 3 * spacing + i * spacing + 25) : (cx - 3 * spacing + i * spacing + 40);
+                const by = cy - 30;
                 if (mouse.x >= bx && mouse.x <= bx + size && mouse.y >= by && mouse.y <= by + size) {
                     if (!state.cards[i].flipped && !state.cards[i].matched) {
                         state.cards[i].flipped = true; state.flippedIndices.push(i);
@@ -326,7 +331,9 @@ const PuzzleSys = (() => {
             state.playerX += state.playerVX;
 
             // Keep player in bounds (relative to center)
-            const playerBounds = 280;
+            // TROLL: On mobile, player can actually walk off-screen to escape!
+            const isMobile = window.innerWidth < 600;
+            const playerBounds = isMobile ? 1200 : 280; 
             state.playerX = Math.max(-playerBounds, Math.min(playerBounds, state.playerX));
 
             // Jump
@@ -427,10 +434,12 @@ const PuzzleSys = (() => {
             const playerScreenX = cx + state.playerX;
             const playerScreenY = cy + 170 + state.playerY;
 
+            const direction = state.bossX > state.playerX ? 1 : -1;
+
             state.fireballs.push({
-                x: playerScreenX + 14,
+                x: playerScreenX + (14 * direction),
                 y: playerScreenY - 20,
-                vx: 12,
+                vx: 12 * direction,
                 midAir: state.playerY < -5, // Only works if actually in air
                 targetX: bossScreenX,
                 targetY: bossScreenY

@@ -610,7 +610,8 @@ const Renderer = (() => {
     }
 
     function drawSudoku(puzzle, cx, cy) {
-        const size = 60;
+        const isMobile = canvasW < 600;
+        const size = isMobile ? 50 : 60;
         const offsetW = (3 * size) / 2;
         const offsetH = (2 * size) / 2;
         
@@ -673,17 +674,19 @@ const Renderer = (() => {
     }
 
     function drawMemory(puzzle, cx, cy) {
-        const size = 60;
-        const spacing = 80;
+        const isMobile = canvasW < 600;
+        const size = isMobile ? 40 : 60;
+        const spacing = isMobile ? 50 : 80;
         for (let i = 0; i < 6; i++) {
             const card = puzzle.cards[i];
             ctx.fillStyle = (i === puzzle.cursor) ? '#555' : '#333';
-            ctx.fillRect(cx - 3 * spacing + i * spacing + 40, cy - 30, size, size);
+            const bx = isMobile ? (cx - 3 * spacing + i * spacing + 25) : (cx - 3 * spacing + i * spacing + 40);
+            ctx.fillRect(bx, cy - 30, size, size);
             
             if (card.flipped || card.matched) {
                 ctx.fillStyle = '#fff';
-                ctx.font = '20px "Press Start 2P"';
-                ctx.fillText(card.symbol, cx - 3 * spacing + i * spacing + 40 + size/2, cy - 30 + size/2 + 8);
+                ctx.font = isMobile ? '14px "Press Start 2P"' : '20px "Press Start 2P"';
+                ctx.fillText(card.symbol, bx + size/2, cy - 30 + size/2 + (isMobile ? 5 : 8));
             }
         }
         ctx.fillStyle = '#fff';
@@ -758,8 +761,10 @@ const Renderer = (() => {
         ctx.strokeStyle = '#fff';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(cx - 300, cy + 170);
-        ctx.lineTo(cx + 300, cy + 170);
+        const isMobile = canvasW < 600;
+        const groundW = isMobile ? 1200 : 300;
+        ctx.moveTo(cx - groundW, cy + 170);
+        ctx.lineTo(cx + groundW, cy + 170);
         ctx.stroke();
 
         // Movable spikes
