@@ -68,6 +68,18 @@ const Input = (() => {
             mouseClicked = false;
         });
 
+        // Touch support for screen-wide clicks
+        window.addEventListener('touchstart', (e) => {
+            // Only count as global click if not on a button (buttons handle themselves)
+            if (!e.target.closest('.touch-btn')) {
+                mouseClicked = true;
+            }
+        }, { passive: true });
+
+        window.addEventListener('touchend', () => {
+            mouseClicked = false;
+        }, { passive: true });
+
         // Lose focus = release all keys
         window.addEventListener('blur', () => {
             for (const k in keys) keys[k] = false;
@@ -221,7 +233,8 @@ const Input = (() => {
      */
     function anyKeyDown() {
         return Object.values(keys).some(v => v) || 
-               touchLeft || touchRight || touchJump || touchUp || touchDown || touchAttack;
+               touchLeft || touchRight || touchJump || touchUp || touchDown || touchAttack ||
+               mouseClicked;
     }
 
     /**
@@ -230,7 +243,8 @@ const Input = (() => {
     function anyKeyJustPressed() {
         return Object.values(justPressedKeys).some(v => v) ||
                touchLeftJustPressed || touchRightJustPressed || touchJumpJustPressed ||
-               touchUpJustPressed || touchDownJustPressed || touchAttackJustPressed;
+               touchUpJustPressed || touchDownJustPressed || touchAttackJustPressed ||
+               mouseJustClicked;
     }
 
     function getMouse() {
