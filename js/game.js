@@ -371,37 +371,47 @@ const TitleTroll = (() => {
 
     function init() {
         titleText = document.querySelector('.game-title');
-        
+
         const startBtnEl = document.getElementById('start-btn');
         if (!startBtnEl) return;
 
-        startBtn = { 
-            el: startBtnEl, 
-            count: 0, 
+        startBtn = {
+            el: startBtnEl,
+            count: 0,
             original: "START GAME",
-            canFlee: true
+            canFlee: true,
+            hoverLaughPlayed: false
         };
 
         window.addEventListener('mousemove', (e) => {
             if (Game.getState() !== 'title' || !startBtn) return;
 
-            if (startBtn.count < MAX_FLEES) {
-                const rect = startBtn.el.getBoundingClientRect();
-                const btnCenterX = rect.left + rect.width / 2;
-                const btnCenterY = rect.top + rect.height / 2;
-                
-                const dist = Math.hypot(e.clientX - btnCenterX, e.clientY - btnCenterY);
-                
-                if (dist < 100) {
-                    if (startBtn.canFlee) {
-                        flee(startBtn);
-                        AudioSys.laugh();
-                        startBtn.canFlee = false; // Prevent spamming counts
-                    }
-                } else if (dist > 150) {
-                    // Reset ability to flee once the mouse is far enough away
-                    startBtn.canFlee = true;
+            const rect = startBtn.el.getBoundingClientRect();
+            const btnCenterX = rect.left + rect.width / 2;
+            const btnCenterY = rect.top + rect.height / 2;
+
+            const dist = Math.hypot(e.clientX - btnCenterX, e.clientY - btnCenterY);
+
+            // Play laugh on hover (every time mouse enters hover radius)
+            if (dist < 100) {
+                // Initialize audio on first hover
+                AudioSys.init();
+
+                // Play laugh every time we hover (after mouse was far away)
+                if (startBtn.canFlee && !startBtn.hoverLaughPlayed) {
+                    AudioSys.laugh();
+                    startBtn.hoverLaughPlayed = true;
                 }
+
+                // Make button flee (up to MAX_FLEES times)
+                if (startBtn.count < MAX_FLEES && startBtn.canFlee) {
+                    flee(startBtn);
+                    startBtn.canFlee = false;
+                }
+            } else if (dist > 150) {
+                // Reset ability to flee and allow laugh to play again
+                startBtn.canFlee = true;
+                startBtn.hoverLaughPlayed = false;
             }
         });
 
@@ -422,7 +432,7 @@ const TitleTroll = (() => {
 
     function flee(btn) {
         btn.count++;
-        
+
         // At 3rd attempt, change words to "Fine, ..."
         if (btn.count >= 3) {
             btn.el.innerText = `Fine, ${btn.original}`;
@@ -434,13 +444,33 @@ const TitleTroll = (() => {
             return;
         }
 
-        // Jump significantly further with a minimum distance check
-        let offsetX = (Math.random() - 0.5) * 1200;
-        let offsetY = (Math.random() - 0.5) * 900;
-        
+        // Get viewport dimensions
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+
+        // Get button dimensions
+        const btnRect = btn.el.getBoundingClientRect();
+        const btnW = btnRect.width;
+        const btnH = btnRect.height;
+
+        // Calculate max allowed offsets so button stays fully on screen
+        // transform is relative to original position, so we need to clamp
+        const maxOffsetX = (vw - btnW) / 2 - 20; // 20px padding
+        const maxOffsetY = (vh - btnH) / 2 - 20;
+
+        // Generate offset within safe bounds
+        let offsetX = (Math.random() - 0.5) * 2 * maxOffsetX;
+        let offsetY = (Math.random() - 0.5) * 2 * maxOffsetY;
+
         // Ensure it doesn't just jitter in place - force a significant jump
-        if (Math.abs(offsetX) < 300) offsetX += (offsetX >= 0 ? 300 : -300);
-        if (Math.abs(offsetY) < 200) offsetY += (offsetY >= 0 ? 200 : -200);
+        const minJumpX = 100;
+        const minJumpY = 60;
+        if (Math.abs(offsetX) < minJumpX) offsetX += (offsetX >= 0 ? minJumpX : -minJumpX);
+        if (Math.abs(offsetY) < minJumpY) offsetY += (offsetY >= 0 ? minJumpY : -minJumpY);
+
+        // Clamp to safe bounds
+        offsetX = Math.max(-maxOffsetX, Math.min(maxOffsetX, offsetX));
+        offsetY = Math.max(-maxOffsetY, Math.min(maxOffsetY, offsetY));
 
         btn.el.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
     }
@@ -450,6 +480,7 @@ const TitleTroll = (() => {
         if (!startBtn) return;
         startBtn.count = 0;
         startBtn.canFlee = true;
+        startBtn.hoverLaughPlayed = false;
         startBtn.el.style.transform = 'translate(0, 0)';
         startBtn.el.innerText = startBtn.original;
     }

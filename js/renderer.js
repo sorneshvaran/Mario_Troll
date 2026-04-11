@@ -721,32 +721,36 @@ const Renderer = (() => {
     }
 
     function drawBoss(puzzle, cx, cy) {
+        // Boss position with movement offset
+        const bossX = cx + (puzzle.bossX || 0);
+        const bossY = cy + (puzzle.bossBaseY || 0) - 50;
+        
         // Draw boss head (large troll head)
         ctx.fillStyle = puzzle.hurtTimer > 0 ? '#ff0000' : '#ffb5a7';
-        ctx.fillRect(cx - 100, cy - 100, 200, 200);
+        ctx.fillRect(bossX - 100, bossY - 100, 200, 200);
         ctx.fillStyle = '#e63946';
-        ctx.fillRect(cx - 110, cy - 110, 220, 40); // Hat
-        
+        ctx.fillRect(bossX - 110, bossY - 110, 220, 40); // Hat
+
         // Eyes
         ctx.fillStyle = '#1d1d1d';
-        ctx.fillRect(cx - 60, cy - 40, 30, 30);
-        ctx.fillRect(cx + 30, cy - 40, 30, 30);
-        
+        ctx.fillRect(bossX - 60, bossY - 40, 30, 30);
+        ctx.fillRect(bossX + 30, bossY - 40, 30, 30);
+
         // Mouth
         ctx.fillStyle = '#000';
         const mouthOpen = Math.sin(performance.now() * 0.01) * 20;
-        ctx.fillRect(cx - 50, cy + 40, 100, 20 + mouthOpen);
+        ctx.fillRect(bossX - 50, bossY + 40, 100, 20 + mouthOpen);
 
         // Health Bar
         if (!puzzle.trollPhase) {
             const barW = 240;
             ctx.fillStyle = '#333';
-            ctx.fillRect(cx - barW / 2, cy - 160, barW, 20);
+            ctx.fillRect(bossX - barW / 2, bossY - 160, barW, 20);
             ctx.fillStyle = '#ff0000';
-            ctx.fillRect(cx - barW / 2 + 2, cy - 158, (barW - 4) * (puzzle.hp / puzzle.maxHp), 16);
+            ctx.fillRect(bossX - barW / 2 + 2, bossY - 158, (barW - 4) * (puzzle.hp / puzzle.maxHp), 16);
             ctx.fillStyle = '#fff';
             ctx.font = '10px "Press Start 2P"';
-            ctx.fillText("BOSS HP", cx, cy - 170);
+            ctx.fillText("BOSS HP", bossX, bossY - 170);
         }
 
 
@@ -758,13 +762,37 @@ const Renderer = (() => {
         ctx.lineTo(cx + 300, cy + 170);
         ctx.stroke();
 
-        // Mini-player
-        const px = cx - 200;
+        // Movable spikes
+        if (puzzle.spikes) {
+            puzzle.spikes.forEach(spike => {
+                const spikeX = cx + spike.x;
+                const spikeY = cy + 170;
+                const count = Math.floor(40 / 12);
+                
+                ctx.fillStyle = '#c0c0c0';
+                for (let i = 0; i < count; i++) {
+                    ctx.beginPath();
+                    const bx = spikeX - 20 + i * 12;
+                    ctx.moveTo(bx, spikeY);
+                    ctx.lineTo(bx + 6, spikeY - 20);
+                    ctx.lineTo(bx + 12, spikeY);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            });
+        }
+
+        // Mini-player (movable)
+        const px = cx + (puzzle.playerX || 0);
         const py = cy + 170 + puzzle.playerY; // playerY is negative when jumping
         ctx.fillStyle = '#e63946';
-        ctx.fillRect(px, py - 30, 28, 30); // Mini-body
+        ctx.fillRect(px - 14, py - 30, 28, 30); // Mini-body
         ctx.fillStyle = '#ffb5a7';
-        ctx.fillRect(px + 4, py - 40, 20, 10); // Mini-head
+        ctx.fillRect(px - 10, py - 40, 20, 10); // Mini-head
+        
+        // Player hat
+        ctx.fillStyle = '#e63946';
+        ctx.fillRect(px - 12, py - 42, 24, 6);
 
         // Fireballs
         if (puzzle.fireballs) {
@@ -781,16 +809,13 @@ const Renderer = (() => {
             });
         }
 
-        // Attacks
+        // Instructions
         if (puzzle.bossPhase === 'attack') {
-            ctx.fillStyle = '#ff0000';
-            ctx.fillRect(puzzle.laserX, cy + 150, 60, 20);
-            
             ctx.fillStyle = '#fff';
             ctx.font = '12px "Press Start 2P"';
             ctx.textAlign = 'center';
-            ctx.fillText("PRESS 'R' WHILE JUMPING TO ATTACK!", cx, cy + 220);
-            ctx.fillText("SPACE/CLICK TO JUMP!", cx, cy + 250);
+            ctx.fillText("ARROW KEYS TO MOVE • SPACE TO JUMP", cx, cy + 220);
+            ctx.fillText("PRESS 'R' WHILE JUMPING TO ATTACK!", cx, cy + 250);
         }
 
 
@@ -813,11 +838,13 @@ const Renderer = (() => {
             ctx.font = '16px "Press Start 2P"';
             ctx.fillText("NEXT LEVEL", cx, cy + 58);
 
-            // The real goal is tiny and hidden in the boss's hat position
+            // The real goal is tiny and hidden near the boss's hat position
+            const bossX = cx + (puzzle.bossX || 0);
+            const bossY = cy + (puzzle.bossBaseY || 0) - 50;
             ctx.fillStyle = '#ffb5a7';
             ctx.globalAlpha = 0.5;
             ctx.font = '8px Arial';
-            ctx.fillText("win", cx + 85, cy - 85);
+            ctx.fillText("win", bossX + 85, bossY - 85);
             ctx.globalAlpha = 1.0;
         }
     }

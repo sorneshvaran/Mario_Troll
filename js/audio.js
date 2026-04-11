@@ -6,6 +6,8 @@ const AudioSys = (() => {
     let ctx = null;
     let enabled = false;
     let decodedLaughBuffer = null;
+    let laughAudioElement = null;
+    let laughReady = false;
 
     // Must be called from a user interaction (e.g. "START GAME" click)
     function init() {
@@ -15,14 +17,74 @@ const AudioSys = (() => {
 
         ctx = new AudioContext();
         enabled = true;
-        
+
+        // Preload laugh.mp3
+        laughAudioElement = new Audio();
+        laughAudioElement.src = 'laugh.mp3';
+        laughAudioElement.volume = 0.5;
+        laughAudioElement.preload = 'auto';
+
+        laughAudioElement.addEventListener('canplaythrough', () => {
+            laughReady = true;
+            console.log("AudioSys: laugh.mp3 ready to play");
+        });
+
+        laughAudioElement.addEventListener('error', (e) => {
+            console.error("AudioSys: Failed to load laugh.mp3:", e);
+        });
+
         // Automatically start loading assets
         loadExternalAudio();
     }
 
+    // Unlock audio on first user interaction (click/keypress)
+    function unlockAudio() {
+        if (!ctx) {
+            init();
+        }
+        if (ctx && ctx.state === 'suspended') {
+            ctx.resume();
+        }
+        // Try to play and pause a silent sound to unlock
+        if (laughAudioElement) {
+            laughAudioElement.play().then(() => {
+                laughAudioElement.pause();
+                laughAudioElement.currentTime = 0;
+            }).catch(() => {});
+        }
+        // Remove listeners after first interaction
+        document.removeEventListener('click', unlockAudio);
+        document.removeEventListener('keydown', unlockAudio);
+    }
+
+    // Listen for first user interaction to unlock audio
+    function setupAudioUnlock() {
+        document.addEventListener('click', unlockAudio, { once: true });
+        document.addEventListener('keydown', unlockAudio, { once: true });
+    }
+
+    // Auto-setup unlock listeners
+    setupAudioUnlock();
+
+    // Test audio file on load
+    setTimeout(() => {
+        const testAudio = new Audio('laugh.mp3');
+        testAudio.addEventListener('canplaythrough', () => {
+            console.log("AudioSys: ✓ laugh.mp3 file loaded successfully");
+        });
+        testAudio.addEventListener('error', (e) => {
+            console.error("AudioSys: ✗ laugh.mp3 file NOT found or invalid");
+        });
+    }, 100);
+
     async function resumeContext() {
         if (ctx && ctx.state === 'suspended') {
-            await ctx.resume();
+            try {
+                await ctx.resume();
+                console.log("AudioSys: Context resumed");
+            } catch (e) {
+                console.log("AudioSys: Context resume failed:", e.message);
+            }
         }
     }
 
@@ -33,25 +95,21 @@ const AudioSys = (() => {
     async function loadExternalAudio() {
         if (!enabled || !ctx) return;
         try {
-            console.log("AudioSys: Starting Base64 decode...");
-            // Bypass CORS/fetch issues by using the pre-loaded Base64 data from audioData.js
-            if (typeof LAUGH_AUDIO_BASE64 === 'undefined') {
-                console.warn("AudioSys: LAUGH_AUDIO_BASE64 not found.");
+            console.log("AudioSys: Loading laugh.mp3...");
+            
+            // Try to load the laugh.mp3 file directly
+            const response = await fetch('laugh.mp3');
+            if (!response.ok) {
+                console.warn("AudioSys: laugh.mp3 not found, using fallback.");
                 return;
             }
 
-            const binaryString = atob(LAUGH_AUDIO_BASE64);
-            const len = binaryString.length;
-            const bytes = new Uint8Array(len);
-            for (let i = 0; i < len; i++) {
-                bytes[i] = binaryString.charCodeAt(i);
-            }
-            
-            console.log("AudioSys: Decoding audio data (length:", len, ")...");
-            decodedLaughBuffer = await ctx.decodeAudioData(bytes.buffer);
-            console.log("AudioSys: Assets loaded successfully via Base64.");
+            const arrayBuffer = await response.arrayBuffer();
+            console.log("AudioSys: Decoding audio data...");
+            decodedLaughBuffer = await ctx.decodeAudioData(arrayBuffer);
+            console.log("AudioSys: laugh.mp3 loaded successfully.");
         } catch (e) {
-            console.error("AudioSys: Failed to decode audio data:", e);
+            console.error("AudioSys: Failed to load laugh.mp3:", e);
         }
     }
 
@@ -150,40 +208,98 @@ const AudioSys = (() => {
     }
 
     function laugh() {
-        if (!enabled || !ctx) return;
+        console.log("AudioSys: laugh() called, enabled:", enabled);
+
+        // If not enabled yet, try to init
+        if (!enabled) {
+            console.log("AudioSys: Auto-initializing on laugh()");
+            init();
+        }
+
         resumeContext();
 
-        // Use custom audio buffer if loaded
+        // Method 1: Use the HTML audio element from index.html
+        try {
+            const htmlAudio = document.getElementById('laugh-audio');
+            if (htmlAudio) {
+                console.log("AudioSys: Using HTML audio element...");
+                htmlAudio.currentTime = 0;
+                htmlAudio.volume = 0.5;
+                const playPromise = htmlAudio.play();
 
-        if (decodedLaughBuffer) {
-            console.log("AudioSys: Playing custom laugh buffer.");
-            const source = ctx.createBufferSource();
-            source.buffer = decodedLaughBuffer;
-            const gain = ctx.createGain();
-            gain.gain.setValueAtTime(0.5, ctx.currentTime);
-            source.connect(gain);
-            gain.connect(ctx.destination);
-            source.start();
+                if (playPromise !== undefined) {
+                    playPromise.then(() => {
+                        console.log("AudioSys: HTML audio playing successfully");
+                    }).catch(e => {
+                        console.error("AudioSys: HTML audio play prevented:", e.message);
+                    });
+                }
+                return;
+            }
+        } catch (e) {
+            console.error("AudioSys: HTML audio element error:", e.message);
+        }
+
+        // Method 2: Create fresh Audio element
+        try {
+            console.log("AudioSys: Trying fresh Audio object...");
+            const laughSound = new Audio('laugh.mp3');
+            laughSound.volume = 0.5;
+
+            laughSound.addEventListener('error', (e) => {
+                console.error("AudioSys: Audio load error:", e);
+            });
+
+            const playPromise = laughSound.play();
+
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    console.log("AudioSys: Audio object playing successfully");
+                }).catch(e => {
+                    console.error("AudioSys: Audio play prevented:", e.message);
+                });
+            }
+            return;
+        } catch (e) {
+            console.error("AudioSys: Audio object exception:", e.message);
+        }
+
+        // Method 3: Web Audio API buffer
+        if (decodedLaughBuffer && ctx) {
+            try {
+                console.log("AudioSys: Trying Web Audio buffer...");
+                const source = ctx.createBufferSource();
+                source.buffer = decodedLaughBuffer;
+                const gain = ctx.createGain();
+                gain.gain.setValueAtTime(0.5, ctx.currentTime);
+                source.connect(gain);
+                gain.connect(ctx.destination);
+                source.start();
+                return;
+            } catch (e) {
+                console.error("AudioSys: Web Audio buffer failed:", e.message);
+            }
+        }
+
+        // Method 4: Synthetic laugh fallback
+        if (!ctx) {
+            console.error("AudioSys: No audio context available");
             return;
         }
 
-        console.log("AudioSys: Fallback to synthetic laugh.");
-        // Fallback: Duck hunt dog laugh is a series of short bouncy low frequency pulses
-
-
-
+        console.log("AudioSys: Using synthetic laugh fallback");
         for (let i = 0; i < 6; i++) {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             osc.type = 'square';
             const startTime = ctx.currentTime + i * 0.15;
-            
+
             osc.frequency.setValueAtTime(300, startTime);
             osc.frequency.exponentialRampToValueAtTime(150, startTime + 0.1);
-            
+
             gain.gain.setValueAtTime(0.05, startTime);
             gain.gain.exponentialRampToValueAtTime(0.01, startTime + 0.1);
-            
+
             osc.connect(gain);
             gain.connect(ctx.destination);
             osc.start(startTime);

@@ -270,12 +270,33 @@ const PuzzleSys = (() => {
 
     function startBoss() {
         state.bossMode = true; state.bossY = 0; state.bossTimer = 0; state.bossPhase = 'intro';
-        state.hp = 100; state.maxHp = 100; state.hurtTimer = 0;
-        state.dodgeGoal = 6; state.dodges = 0; 
+        state.hp = 300; state.maxHp = 300; state.hurtTimer = 0;
+        state.dodgeGoal = 6; state.dodges = 0;
         state.laserX = 1000; state.laserSpeed = 8;
+        state.playerX = 0; // Player horizontal position
         state.playerY = 0; state.playerVY = 0; state.isJumping = false;
+        state.playerVX = 0; // Player horizontal velocity
         state.fireballs = [];
         state.trollPhase = false;
+        // Boss movement state - slower movement
+        state.bossX = 0; // Relative to center
+        state.bossVX = 1.2; // Slower horizontal speed
+        state.bossMoveRange = 200; // How far it moves left/right
+        state.bossVY = 0.8; // Slower vertical bobbing speed
+        state.bossMoveYRange = 40; // Smaller vertical bobbing range
+        state.bossBaseY = 0; // Base Y offset
+        // Movable spikes
+        state.spikes = [];
+        state.spikeTimer = 0;
+        for (let i = 0; i < 1; i++) {
+            state.spikes.push({
+                x: (Math.random() - 0.5) * 400, // Random position
+                y: 0, // On ground
+                vx: (Math.random() > 0.5 ? 1 : -1) * (1 + Math.random()), // Random direction
+                vy: 0,
+                changeTimer: 60 + Math.floor(Math.random() * 60) // Change direction every 1-2 seconds
+            });
+        }
     }
 
 
@@ -287,13 +308,132 @@ const PuzzleSys = (() => {
         const mouse = Input.getMouse();
         const cx = window.innerWidth / 2, cy = (window.innerHeight - 48) / 2;
 
+        // --- PLAYER MOVEMENT (Arrow keys) ---
+        if (!state.trollPhase) {
+            // Horizontal movement
+            if (Input.isDown('ArrowLeft')) {
+                state.playerVX = -3;
+            } else if (Input.isDown('ArrowRight')) {
+                state.playerVX = 3;
+            } else {
+                state.playerVX *= 0.8; // Deceleration
+            }
+
+            // Clamp player speed
+            state.playerVX = Math.max(-3, Math.min(3, state.playerVX));
+
+            // Update player X position
+            state.playerX += state.playerVX;
+
+            // Keep player in bounds (relative to center)
+            const playerBounds = 280;
+            state.playerX = Math.max(-playerBounds, Math.min(playerBounds, state.playerX));
+
+            // Jump
+            if ((Input.justPressed(' ') || Input.justPressed('ArrowUp')) && !state.isJumping) {
+                state.playerVY = -12;
+                state.isJumping = true;
+            }
+
+            // Player physics
+            state.playerY += state.playerVY;
+            if (state.playerY < 0) {
+                state.playerVY += 0.6; // Gravity
+            } else {
+                state.playerY = 0;
+                state.playerVY = 0;
+                state.isJumping = false;
+            }
+        }
+
+        // --- BOSS MOVEMENT (constant slow motion) ---
+        if (!state.trollPhase) {
+            // Horizontal movement - bounce back and forth slowly
+            state.bossX += state.bossVX;
+            if (state.bossX > state.bossMoveRange || state.bossX < -state.bossMoveRange) {
+                state.bossVX *= -1; // Reverse direction
+            }
+
+            // Vertical bobbing movement - stays near ground
+            state.bossBaseY += state.bossVY;
+            if (state.bossBaseY > state.bossMoveYRange || state.bossBaseY < -state.bossMoveYRange) {
+                state.bossVY *= -1; // Reverse direction
+            }
+        }
+
+        // --- MOVABLE SPIKES (random movement) ---
+        if (!state.trollPhase) {
+            state.spikeTimer++;
+            for (const spike of state.spikes) {
+                // Update position
+                spike.x += spike.vx;
+                
+                // Change direction randomly
+                spike.changeTimer--;
+                if (spike.changeTimer <= 0) {
+                    spike.vx = (Math.random() > 0.5 ? 1 : -1) * (1 + Math.random() * 1.5);
+                    spike.changeTimer = 60 + Math.floor(Math.random() * 60);
+                }
+
+                // Keep spikes in bounds
+                const spikeBounds = 300;
+                if (spike.x < -spikeBounds || spike.x > spikeBounds) {
+                    spike.vx *= -1;
+                    spike.x = Math.max(-spikeBounds, Math.min(spikeBounds, spike.x));
+                }
+
+                // Check collision with player
+                const playerScreenX = cx + state.playerX;
+                const playerScreenY = cy + 170 + state.playerY;
+                const spikeScreenX = cx + spike.x;
+                const spikeScreenY = cy + 170;
+
+                // Simple AABB check for spike-player collision
+                if (Math.abs(playerScreenX - spikeScreenX) < 30 && Math.abs(playerScreenY - spikeScreenY) < 30) {
+                    // Player hit spike - restart boss
+                    AudioSys.death();
+                    AudioSys.laugh();
+                    startBoss();
+                    return;
+                }
+            }
+        }
+
+        // --- CHECK BOSS-PLAYER COLLISION (Boss revives on contact) ---
+        if (!state.trollPhase) {
+            const bossScreenX = cx + state.bossX;
+            const bossScreenY = cy + state.bossBaseY - 50;
+            const playerScreenX = cx + state.playerX;
+            const playerScreenY = cy + 170 + state.playerY;
+
+            // Check if player touches boss
+            if (Math.abs(playerScreenX - bossScreenX) < 120 && Math.abs(playerScreenY - bossScreenY) < 120) {
+                // Boss revives to full health!
+                state.hp = state.maxHp;
+                state.hurtTimer = 20;
+                AudioSys.laugh();
+                // Push player back
+                state.playerVX = (state.playerX < state.bossX) ? -5 : 5;
+                state.playerVY = -8;
+                state.isJumping = true;
+            }
+        }
+
         // --- BOSS ATTACK LOGIC (Fireball 'R') ---
         if (Input.justPressed('r') && !state.trollPhase && state.bossPhase === 'attack') {
+            // Fireball spawns at player position, aims toward current boss position
+            const bossScreenX = cx + state.bossX;
+            const bossScreenY = cy + state.bossBaseY - 50;
+            const playerScreenX = cx + state.playerX;
+            const playerScreenY = cy + 170 + state.playerY;
+
             state.fireballs.push({
-                x: cx - 200 + 30, // Player position approx
-                y: cy + 170 + state.playerY - 20,
+                x: playerScreenX + 14,
+                y: playerScreenY - 20,
                 vx: 12,
-                midAir: state.playerY < -5 // Only works if actually in air
+                midAir: state.playerY < -5, // Only works if actually in air
+                targetX: bossScreenX,
+                targetY: bossScreenY
             });
         }
 
@@ -302,16 +442,24 @@ const PuzzleSys = (() => {
             const f = state.fireballs[i];
             f.x += f.vx;
 
-            // Check collision with boss head area
-            if (f.x > cx - 100 && f.x < cx + 100 && f.y > cy - 100 && f.y < cy + 100) {
+            // Check collision with boss head area (now uses dynamic boss position)
+            const bossScreenX = cx + state.bossX;
+            const bossScreenY = cy + state.bossBaseY - 50;
+            const bossLeft = bossScreenX - 100;
+            const bossRight = bossScreenX + 100;
+            const bossTop = bossScreenY - 100;
+            const bossBottom = bossScreenY + 100;
+
+            if (f.x > bossLeft && f.x < bossRight && f.y > bossTop && f.y < bossBottom) {
                 if (f.midAir) {
-                    state.hp -= 20; // 5 hits to kill
+                    state.hp -= 20; // 15 hits to kill (300 HP / 20)
                     state.hurtTimer = 10;
-                    AudioSys.jump(); 
-                    
-                    // Retaliation!
-                    state.laserX = Math.min(state.laserX, 600); 
-                    state.laserSpeed = 16; 
+                    AudioSys.jump();
+
+                    // Retaliation - slightly speed up boss movement when hit
+                    state.bossVX = state.bossVX > 0 ?
+                        Math.min(state.bossVX + 0.1, 2.5) :
+                        Math.max(state.bossVX - 0.1, -2.5);
 
                     if (state.hp <= 0) {
                         state.hp = 0;
@@ -327,71 +475,31 @@ const PuzzleSys = (() => {
             }
 
             // Remove off-screen fireballs
-            if (f.x > cx + 400) state.fireballs.splice(i, 1);
+            if (f.x > cx + 400 || f.x < cx - 400) state.fireballs.splice(i, 1);
         }
 
         // --- FAKE WIN LOGIC ---
-
         if (state.trollPhase) {
             if (mouse.justClicked) {
                 // Giant fake button (center)
                 if (mouse.x > cx - 150 && mouse.x < cx + 150 && mouse.y > cy + 20 && mouse.y < cy + 80) {
                     // TROLLED: restart level 1
                     AudioSys.laugh();
-                    setTimeout(() => location.reload(), 500); 
+                    setTimeout(() => location.reload(), 500);
                 }
                 // Small real win button (top right corner of boss face area)
-                if (mouse.x > cx + 70 && mouse.x < cx + 100 && mouse.y > cy - 100 && mouse.y < cy - 70) {
+                const bossScreenX = cx + state.bossX;
+                const bossScreenY = cy + state.bossBaseY - 50;
+                if (mouse.x > bossScreenX + 70 && mouse.x < bossScreenX + 100 && 
+                    mouse.y > bossScreenY - 100 && mouse.y < bossScreenY - 70) {
                     finish();
                 }
             }
         }
 
-        // Mini-player physics
-        if ((Input.justPressed(' ') || Input.justPressed('ArrowUp') || mouse.justClicked) && !state.isJumping) {
-            state.playerVY = -12;
-            state.isJumping = true;
-        }
-
-        
-        state.playerY += state.playerVY;
-        if (state.playerY < 0) {
-            state.playerVY += 0.6; // Gravity
-        } else {
-            state.playerY = 0;
-            state.playerVY = 0;
-            state.isJumping = false;
-        }
-
-        if (state.bossPhase === 'intro') { 
-            if (state.bossTimer > 100) state.bossPhase = 'attack'; 
-        } 
-        else if (state.bossPhase === 'attack') {
-            state.laserX -= state.laserSpeed;
-            if (state.laserX < -100) { 
-                state.laserX = 800 + Math.random() * 400; 
-                state.laserSpeed = 8 + (1 - state.hp / 100) * 10; // Gets faster as HP drops
-                state.dodges++; 
-                // Only winning by HP now, dodging just keeps you alive
-            }
-
-            
-            // Collision: laser is at cx range (approx 50-150 relative to center)
-            // But we use absolute screen coordinates for laserX. 
-            // In Renderer: cx - 100 to cx + 100 is boss. 
-            // Let's assume player is at cx - 200.
-            const cx = window.innerWidth / 2;
-            const playerScreenX = cx - 200;
-            
-            if (state.laserX > playerScreenX && state.laserX < playerScreenX + 40) {
-                // If player is not high enough (y=0 is ground)
-                if (state.playerY > -40) {
-                    AudioSys.death(); 
-                    AudioSys.laugh(); // Add laugh on boss death
-                    startBoss();
-                }
-
-            }
+        // Phase transitions
+        if (state.bossPhase === 'intro') {
+            if (state.bossTimer > 100) state.bossPhase = 'attack';
         }
     }
 
