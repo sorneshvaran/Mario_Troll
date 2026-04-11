@@ -1,6 +1,7 @@
 /**
  * input.js – Keyboard input handler
  * Tracks which keys are currently held and provides edge-detection (justPressed).
+ * Also handles mobile touch controls.
  */
 const Input = (() => {
     // Current frame state
@@ -15,6 +16,17 @@ const Input = (() => {
     let mouseClicked = false;
     let mouseJustClicked = false;
     let prevMouseClicked = false;
+
+    // Touch control state
+    let touchLeft = false;
+    let touchRight = false;
+    let touchJump = false;
+    let prevTouchLeft = false;
+    let prevTouchRight = false;
+    let prevTouchJump = false;
+    let touchLeftJustPressed = false;
+    let touchRightJustPressed = false;
+    let touchJumpJustPressed = false;
 
     /**
      * Initialize input listeners on the window.
@@ -50,7 +62,84 @@ const Input = (() => {
         // Lose focus = release all keys
         window.addEventListener('blur', () => {
             for (const k in keys) keys[k] = false;
+            touchLeft = false;
+            touchRight = false;
+            touchJump = false;
         });
+
+        // Setup mobile touch controls
+        setupTouchControls();
+    }
+
+    /**
+     * Setup touch control buttons with touchstart/touchend listeners.
+     */
+    function setupTouchControls() {
+        const btnLeft = document.getElementById('btn-left');
+        const btnRight = document.getElementById('btn-right');
+        const btnJump = document.getElementById('btn-jump');
+
+        if (!btnLeft || !btnRight || !btnJump) return;
+
+        // Detect touch device and show controls
+        if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+            document.body.classList.add('touch-device');
+        }
+
+        // Helper: bind touch events to a button
+        function bindTouchBtn(btn, onDown, onUp) {
+            // Prevent default to avoid scrolling/zooming on touch
+            btn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                onDown();
+                btn.classList.add('active');
+            }, { passive: false });
+
+            btn.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                onUp();
+                btn.classList.remove('active');
+            }, { passive: false });
+
+            btn.addEventListener('touchcancel', (e) => {
+                e.preventDefault();
+                onUp();
+                btn.classList.remove('active');
+            }, { passive: false });
+
+            // Also support mouse for testing on desktop
+            btn.addEventListener('mousedown', (e) => {
+                e.preventDefault();
+                onDown();
+                btn.classList.add('active');
+            });
+
+            btn.addEventListener('mouseup', (e) => {
+                e.preventDefault();
+                onUp();
+                btn.classList.remove('active');
+            });
+
+            btn.addEventListener('mouseleave', () => {
+                onUp();
+                btn.classList.remove('active');
+            });
+        }
+
+        bindTouchBtn(btnLeft,
+            () => { touchLeft = true; },
+            () => { touchLeft = false; }
+        );
+
+        bindTouchBtn(btnRight,
+            () => { touchRight = true; },
+            () => { touchRight = false; }
+        );
+
+        bindTouchBtn(btnJump,
+            () => { touchJump = true; },
+            () => { touchJump = false; }
+        );
     }
 
     /**
@@ -62,15 +151,27 @@ const Input = (() => {
             justPressedKeys[k] = keys[k] && !prevKeys[k];
             prevKeys[k] = keys[k];
         }
-        
+
         mouseJustClicked = mouseClicked && !prevMouseClicked;
         prevMouseClicked = mouseClicked;
+
+        // Touch edge detection
+        touchLeftJustPressed = touchLeft && !prevTouchLeft;
+        touchRightJustPressed = touchRight && !prevTouchRight;
+        touchJumpJustPressed = touchJump && !prevTouchJump;
+
+        prevTouchLeft = touchLeft;
+        prevTouchRight = touchRight;
+        prevTouchJump = touchJump;
     }
 
     /**
      * Is the key currently held?
      */
     function isDown(key) {
+        if (key === 'ArrowLeft' && touchLeft) return true;
+        if (key === 'ArrowRight' && touchRight) return true;
+        if ((key === ' ' || key === 'ArrowUp') && touchJump) return true;
         return !!keys[key];
     }
 
@@ -78,6 +179,9 @@ const Input = (() => {
      * Was the key pressed THIS frame only? (edge-triggered)
      */
     function justPressed(key) {
+        if (key === 'ArrowLeft' && touchLeftJustPressed) return true;
+        if (key === 'ArrowRight' && touchRightJustPressed) return true;
+        if ((key === ' ' || key === 'ArrowUp') && touchJumpJustPressed) return true;
         return !!justPressedKeys[key];
     }
 
@@ -85,14 +189,15 @@ const Input = (() => {
      * Is any key currently held?
      */
     function anyKeyDown() {
-        return Object.values(keys).some(v => v);
+        return Object.values(keys).some(v => v) || touchLeft || touchRight || touchJump;
     }
 
     /**
      * Was any key just pressed this frame?
      */
     function anyKeyJustPressed() {
-        return Object.values(justPressedKeys).some(v => v);
+        return Object.values(justPressedKeys).some(v => v) ||
+               touchLeftJustPressed || touchRightJustPressed || touchJumpJustPressed;
     }
 
     function getMouse() {

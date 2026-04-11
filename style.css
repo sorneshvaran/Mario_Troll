@@ -274,6 +274,135 @@ html, body {
     background: #0d1117;
 }
 
+/* ===== MOBILE TOUCH CONTROLS ===== */
+.mobile-controls {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 140px;
+    display: none; /* Hidden by default, shown via JS on touch devices */
+    z-index: 150;
+    pointer-events: none;
+    padding: 0 20px 20px;
+}
+
+.mobile-controls-left,
+.mobile-controls-right {
+    position: absolute;
+    bottom: 20px;
+    display: flex;
+    gap: 12px;
+    pointer-events: auto;
+}
+
+.mobile-controls-left {
+    left: 20px;
+}
+
+.mobile-controls-right {
+    right: 20px;
+}
+
+.touch-btn {
+    width: 64px;
+    height: 64px;
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    border-radius: 16px;
+    background: rgba(20, 20, 50, 0.6);
+    backdrop-filter: blur(8px);
+    color: rgba(255, 255, 255, 0.7);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: background 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+}
+
+.touch-btn:active,
+.touch-btn.active {
+    background: rgba(255, 77, 109, 0.4);
+    border-color: var(--accent-primary);
+    color: #fff;
+}
+
+.touch-btn svg {
+    width: 28px;
+    height: 28px;
+}
+
+.touch-btn-jump {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: rgba(255, 77, 109, 0.25);
+    border-color: rgba(255, 77, 109, 0.4);
+}
+
+.touch-btn-jump:active,
+.touch-btn-jump.active {
+    background: rgba(255, 77, 109, 0.6);
+    border-color: var(--accent-primary);
+}
+
+/* Show mobile controls on touch devices */
+.touch-device .mobile-controls {
+    display: flex;
+}
+
+/* Adjust HUD for mobile to avoid overlap */
+@media (max-width: 768px) {
+    .hud {
+        padding: 0 12px;
+        font-size: 0.8em;
+    }
+
+    .hud-btn {
+        font-size: 0.45rem;
+        padding: 4px 8px;
+    }
+
+    .hud-label {
+        font-size: 0.45rem;
+    }
+
+    .hud-value {
+        font-size: 0.6rem;
+    }
+
+    .hud-level-name {
+        font-size: 0.45rem;
+    }
+
+    /* Give canvas bottom room for touch controls */
+    #game-canvas {
+        margin-bottom: 140px;
+    }
+
+    /* Adjust overlays for smaller screens */
+    .overlay-content {
+        padding: 24px 30px;
+        margin: 0 16px;
+    }
+
+    .death-text {
+        font-size: 1.4rem;
+    }
+
+    .taunt-container {
+        width: 90vw;
+        max-width: 400px;
+    }
+
+    .taunt-dog {
+        transform-origin: center center;
+    }
+}
+
 /* ===== OVERLAYS ===== */
 .overlay {
     position: fixed;
