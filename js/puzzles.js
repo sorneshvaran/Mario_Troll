@@ -434,12 +434,14 @@ const PuzzleSys = (() => {
             const playerScreenX = cx + state.playerX;
             const playerScreenY = cy + 170 + state.playerY;
 
-            const direction = state.bossX > state.playerX ? 1 : -1;
+            // Calculate direction strictly toward the boss
+            const distToBoss = state.bossX - state.playerX;
+            const direction = distToBoss >= 0 ? 1 : -1;
 
             state.fireballs.push({
-                x: playerScreenX + (14 * direction),
+                x: playerScreenX + (18 * direction),
                 y: playerScreenY - 20,
-                vx: 12 * direction,
+                vx: 13 * direction,
                 midAir: state.playerY < -5, // Only works if actually in air
                 targetX: bossScreenX,
                 targetY: bossScreenY
