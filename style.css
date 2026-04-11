@@ -354,6 +354,41 @@ html, body {
     display: flex;
 }
 
+.control-hidden {
+    display: none !important;
+}
+
+.dpad-vertical {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.dpad-horizontal {
+    display: flex;
+    gap: 40px; /* Space for the center point */
+}
+
+.touch-btn-attack {
+    background: rgba(76, 201, 240, 0.25);
+    border-color: rgba(76, 201, 240, 0.4);
+    margin-right: 12px;
+}
+
+.touch-btn-attack:active,
+.touch-btn-attack.active {
+    background: rgba(76, 201, 240, 0.6);
+    border-color: var(--accent-blue);
+}
+
+.btn-label-r {
+    font-family: var(--font-pixel);
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: #fff;
+}
+
 /* Adjust HUD for mobile to avoid overlap */
 @media (max-width: 768px) {
     .hud {

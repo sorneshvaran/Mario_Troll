@@ -503,10 +503,16 @@ const PuzzleSys = (() => {
         }
     }
 
+    function reset() {
+        active = false;
+        completed = false;
+        state = null;
+    }
+
     function finish() {
         completed = true; AudioSys.victory();
         setTimeout(() => { active = false; if (onFinish) onFinish(); }, 800);
     }
 
-    return { init, update, isActive: () => active, getState: () => ({ type, ...state }) };
+    return { init, update, reset, isActive: () => active, getState: () => ({ type, ...state }) };
 })();

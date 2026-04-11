@@ -21,12 +21,21 @@ const Input = (() => {
     let touchLeft = false;
     let touchRight = false;
     let touchJump = false;
+    let touchUp = false;
+    let touchDown = false;
+    let touchAttack = false;
     let prevTouchLeft = false;
     let prevTouchRight = false;
     let prevTouchJump = false;
+    let prevTouchUp = false;
+    let prevTouchDown = false;
+    let prevTouchAttack = false;
     let touchLeftJustPressed = false;
     let touchRightJustPressed = false;
     let touchJumpJustPressed = false;
+    let touchUpJustPressed = false;
+    let touchDownJustPressed = false;
+    let touchAttackJustPressed = false;
 
     /**
      * Initialize input listeners on the window.
@@ -65,6 +74,9 @@ const Input = (() => {
             touchLeft = false;
             touchRight = false;
             touchJump = false;
+            touchUp = false;
+            touchDown = false;
+            touchAttack = false;
         });
 
         // Setup mobile touch controls
@@ -78,6 +90,9 @@ const Input = (() => {
         const btnLeft = document.getElementById('btn-left');
         const btnRight = document.getElementById('btn-right');
         const btnJump = document.getElementById('btn-jump');
+        const btnUp = document.getElementById('btn-up');
+        const btnDown = document.getElementById('btn-down');
+        const btnAttack = document.getElementById('btn-attack');
 
         if (!btnLeft || !btnRight || !btnJump) return;
 
@@ -140,6 +155,10 @@ const Input = (() => {
             () => { touchJump = true; },
             () => { touchJump = false; }
         );
+
+        if (btnUp) bindTouchBtn(btnUp, () => { touchUp = true; }, () => { touchUp = false; });
+        if (btnDown) bindTouchBtn(btnDown, () => { touchDown = true; }, () => { touchDown = false; });
+        if (btnAttack) bindTouchBtn(btnAttack, () => { touchAttack = true; }, () => { touchAttack = false; });
     }
 
     /**
@@ -159,10 +178,16 @@ const Input = (() => {
         touchLeftJustPressed = touchLeft && !prevTouchLeft;
         touchRightJustPressed = touchRight && !prevTouchRight;
         touchJumpJustPressed = touchJump && !prevTouchJump;
+        touchUpJustPressed = touchUp && !prevTouchUp;
+        touchDownJustPressed = touchDown && !prevTouchDown;
+        touchAttackJustPressed = touchAttack && !prevTouchAttack;
 
         prevTouchLeft = touchLeft;
         prevTouchRight = touchRight;
         prevTouchJump = touchJump;
+        prevTouchUp = touchUp;
+        prevTouchDown = touchDown;
+        prevTouchAttack = touchAttack;
     }
 
     /**
@@ -171,7 +196,10 @@ const Input = (() => {
     function isDown(key) {
         if (key === 'ArrowLeft' && touchLeft) return true;
         if (key === 'ArrowRight' && touchRight) return true;
-        if ((key === ' ' || key === 'ArrowUp') && touchJump) return true;
+        if (key === 'ArrowUp' && (touchJump || touchUp)) return true;
+        if (key === 'ArrowDown' && touchDown) return true;
+        if (key === ' ' && touchJump) return true;
+        if (key === 'r' && touchAttack) return true;
         return !!keys[key];
     }
 
@@ -181,7 +209,10 @@ const Input = (() => {
     function justPressed(key) {
         if (key === 'ArrowLeft' && touchLeftJustPressed) return true;
         if (key === 'ArrowRight' && touchRightJustPressed) return true;
-        if ((key === ' ' || key === 'ArrowUp') && touchJumpJustPressed) return true;
+        if (key === 'ArrowUp' && (touchJumpJustPressed || touchUpJustPressed)) return true;
+        if (key === 'ArrowDown' && touchDownJustPressed) return true;
+        if (key === ' ' && touchJumpJustPressed) return true;
+        if (key === 'r' && touchAttackJustPressed) return true;
         return !!justPressedKeys[key];
     }
 
@@ -189,7 +220,8 @@ const Input = (() => {
      * Is any key currently held?
      */
     function anyKeyDown() {
-        return Object.values(keys).some(v => v) || touchLeft || touchRight || touchJump;
+        return Object.values(keys).some(v => v) || 
+               touchLeft || touchRight || touchJump || touchUp || touchDown || touchAttack;
     }
 
     /**
@@ -197,7 +229,8 @@ const Input = (() => {
      */
     function anyKeyJustPressed() {
         return Object.values(justPressedKeys).some(v => v) ||
-               touchLeftJustPressed || touchRightJustPressed || touchJumpJustPressed;
+               touchLeftJustPressed || touchRightJustPressed || touchJumpJustPressed ||
+               touchUpJustPressed || touchDownJustPressed || touchAttackJustPressed;
     }
 
     function getMouse() {

@@ -28,6 +28,7 @@ const Game = (() => {
     let deathMessage;
     let completeStats, finalStats;
     let levelGrid;
+    let mobileControls = {};
 
     /**
      * Initialize the entire game.
@@ -48,6 +49,16 @@ const Game = (() => {
         completeStats = document.getElementById('complete-stats');
         finalStats = document.getElementById('final-stats');
         levelGrid = document.getElementById('level-grid');
+
+        // Cache mobile control buttons
+        mobileControls = {
+            left: document.getElementById('btn-left'),
+            right: document.getElementById('btn-right'),
+            jump: document.getElementById('btn-jump'),
+            up: document.getElementById('btn-up'),
+            down: document.getElementById('btn-down'),
+            attack: document.getElementById('btn-attack')
+        };
 
         // Initialize subsystems
         Input.init();
@@ -131,6 +142,7 @@ const Game = (() => {
         currentState = STATE.TITLE;
         showScreen(titleScreen);
         TitleTroll.resetFlee();
+        PuzzleSys.reset();
     }
 
 
@@ -158,6 +170,7 @@ const Game = (() => {
         currentState = STATE.PLAYING;
         showScreen(gameScreen);
         hideAllOverlays();
+        PuzzleSys.reset();
 
         // Load level
         currentLevel = LevelManager.loadLevel(index);
@@ -203,6 +216,9 @@ const Game = (() => {
                 }
                 break;
         }
+
+        // Contextual mobile controls
+        refreshMobileControls();
 
         requestAnimationFrame(gameLoop);
     }
@@ -348,6 +364,45 @@ const Game = (() => {
 
             gameCompleteOverlay.classList.remove('hidden');
         }
+    }
+
+    /**
+     * Update visibility of touch controls based on game state.
+     */
+    function refreshMobileControls() {
+        if (!mobileControls.left) return;
+
+        const setVisible = (btn, visible) => {
+            if (visible) btn.classList.remove('control-hidden');
+            else btn.classList.add('control-hidden');
+        };
+
+        // Defaults
+        let showLR = false, showJump = false, showUD = false, showAttack = false;
+
+        if (currentState === STATE.PLAYING || currentState === STATE.DEAD) {
+            showLR = true;
+            showJump = true;
+        } else if (currentState === STATE.PUZZLE) {
+            const p = PuzzleSys.getState();
+            if (p.type === 'minesweeper' && p.bossMode) {
+                showLR = true;
+                showJump = true;
+                showAttack = true;
+            } else if (p.type === 'maze' || p.type === 'sudoku') {
+                showLR = true;
+                showUD = true;
+            }
+        } else if (currentState === STATE.LEVEL_COMPLETE || currentState === STATE.GAME_COMPLETE) {
+            // Hide all controls on victory screens
+        }
+
+        setVisible(mobileControls.left, showLR);
+        setVisible(mobileControls.right, showLR);
+        setVisible(mobileControls.jump, showJump);
+        setVisible(mobileControls.up, showUD);
+        setVisible(mobileControls.down, showUD);
+        setVisible(mobileControls.attack, showAttack);
     }
 
     // Start the game when DOM is ready
